@@ -1,5 +1,7 @@
 # ОТЗВУК
 
+[![core-tests](https://github.com/EvGeNkA-PLUSsss/otzvuk/actions/workflows/core-tests.yml/badge.svg)](https://github.com/EvGeNkA-PLUSsss/otzvuk/actions/workflows/core-tests.yml)
+
 **Акустический анализатор клавиатуры.** Локальное приложение, которое слушает звук нажатий, учится узнавать клавиши и восстанавливает набираемый текст. Работает в браузере, без установки зависимостей и без отправки данных в сеть.
 
 **Онлайн-демо:** <https://evgenka-plussss.github.io/otzvuk/> — откройте в Chrome/Edge и разрешите микрофон. Локальный запуск через `start.bat` описан ниже.
