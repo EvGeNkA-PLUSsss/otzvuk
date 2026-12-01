@@ -1,0 +1,15 @@
+{
+  "name": "otzvuk",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "ОТЗВУК — локальный акустический анализатор нажатий клавиатуры",
+  "scripts": {
+    "start": "python run.py",
+    "test": "node tests/core.test.mjs",
+    "test:ui": "node tests/ui.test.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.49.1"
+  }
+}

@@ -1,0 +1,582 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ОТЗВУК — акустический анализатор клавиатуры</title>
+  <meta name="description" content="Локальный эксперимент: распознавание нажатий клавиатуры по звуку. Обучение пресетов, универсальный режим, экспорт и импорт." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2316120e'/%3E%3Cg stroke='%23f2a93b' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M7 20v-4'/%3E%3Cpath d='M12 22V10'/%3E%3Cpath d='M17 24V8'/%3E%3Cpath d='M22 20v-4'/%3E%3Cpath d='M27 18v-1'/%3E%3C/g%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="css/app.css" />
+</head>
+<body>
+  <div class="grain" aria-hidden="true"></div>
+
+  <div class="boot-blocker" id="boot-blocker" hidden>
+    <div class="boot-blocker__card">
+      <h2>Нужен локальный сервер</h2>
+      <p class="boot-blocker__text"></p>
+      <p>Закройте эту вкладку и запустите <code>start.bat</code> из папки программы. Он поднимет сервер на <code>127.0.0.1</code> и откроет правильный адрес.</p>
+    </div>
+  </div>
+
+  <div class="app">
+    <header class="topbar">
+      <a class="brand" href="#" id="brand-link" aria-label="ОТЗВУК — на главный экран">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="26" height="26"><g stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 19v-4"/><path d="M11 22V10"/><path d="M16 25V7"/><path d="M21 21v-6"/><path d="M26 18v-1"/></g></svg>
+        </span>
+        <span class="brand-text">
+          <strong>ОТЗВУК</strong>
+          <small>акустический анализ клавиатуры</small>
+        </span>
+      </a>
+      <div class="topbar-spacer"></div>
+      <div class="topbar-right">
+        <button class="preset-chip is-empty" id="active-preset-chip" type="button" title="Активный пресет">
+          <span class="preset-chip__label">пресет</span>
+          <span class="preset-chip__name" id="active-preset-name">Нет пресета</span>
+        </button>
+        <div class="mini-meter" id="mini-meter" aria-hidden="true"></div>
+        <button class="btn btn--primary mic-btn" id="mic-toggle" type="button" title="Включить микрофон">
+          <span class="mic-dot" aria-hidden="true"></span>
+          <span class="mic-label">Включить микрофон</span>
+        </button>
+        <button class="btn btn--icon" id="settings-btn" type="button" title="Настройки" aria-label="Настройки">
+          <svg viewBox="0 0 16 16" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true">
+            <circle cx="8" cy="8" r="2.2"/>
+            <path d="M8 1.5v1.7M8 12.8v1.7M1.5 8h1.7M12.8 8h1.7M3.4 3.4l1.2 1.2M11.4 11.4l1.2 1.2M12.6 3.4l-1.2 1.2M4.6 11.4l-1.2 1.2"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <aside class="rail">
+      <nav class="rail-nav" aria-label="Разделы">
+        <button class="nav-item is-active" data-tab="capture" type="button">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M1 8h3l2-5 3 10 2-5h4"/></svg>
+          <span>Захват</span>
+        </button>
+        <button class="nav-item" data-tab="training" type="button">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><rect x="1.5" y="4" width="13" height="8" rx="1.5"/><path d="M4 7h.01M6.5 7h.01M9 7h.01M11.5 7h.01M4 10h8"/></svg>
+          <span>Обучение</span>
+        </button>
+        <button class="nav-item" data-tab="decode" type="button">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M3 4h10M3 8h6M3 12h8"/><path d="M13 7l1.5 1.5L13 10"/></svg>
+          <span>Расшифровка</span>
+        </button>
+        <button class="nav-item" data-tab="presets" type="button">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M2 5h12M2 8h12M2 11h8"/></svg>
+          <span>Пресеты</span>
+        </button>
+        <button class="nav-item" data-tab="demo" type="button">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M6 2h4M7 2v4.2L3.2 13a1 1 0 0 0 .9 1.5h7.8A1 1 0 0 0 12.8 13L9 6.2V2"/><path d="M5.5 10h5"/></svg>
+          <span>Демо</span>
+        </button>
+        <button class="nav-item" data-tab="help" type="button">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="6.3"/><path d="M6.2 6.2a1.9 1.9 0 1 1 2.9 1.7c-.7.4-1.1.9-1.1 1.7"/><path d="M8 12.1h.01"/></svg>
+          <span>Справка</span>
+        </button>
+      </nav>
+
+      <div class="rail-status">
+        <div class="status-head">
+          <span>Сигнал</span>
+          <span class="status-dot" id="status-dot" aria-hidden="true"></span>
+        </div>
+        <div class="level-bars" id="level-bars" aria-hidden="true"></div>
+        <dl class="status-list">
+          <div><dt>Задержка</dt><dd id="status-latency">—</dd></div>
+          <div><dt>Шум</dt><dd id="status-noise">—</dd></div>
+          <div><dt>Частота</dt><dd id="status-rate">—</dd></div>
+          <div><dt>Клавиш</dt><dd id="status-keys">—</dd></div>
+        </dl>
+        <p class="status-mic" id="status-mic-text">микрофон выключен</p>
+      </div>
+      <div class="rail-foot">v1.0 · всё считается локально</div>
+    </aside>
+
+    <main class="main">
+
+      <!-- ============================= ЗАХВАТ ============================= -->
+      <section class="panel" data-panel="capture">
+        <header class="panel-head">
+          <div>
+            <h1>Захват</h1>
+            <p class="lede">Живой сигнал микрофона. Нажмите клавишу — приложение найдёт атаку в звуке, вырежет её и посчитает акустический дескриптор.</p>
+          </div>
+          <div class="panel-actions">
+            <button class="btn btn--ghost btn--sm" id="capture-preset-btn" type="button">Выбрать пресет</button>
+            <button class="btn btn--sm" id="capture-mic-toggle" type="button">Микрофон</button>
+            <button class="btn btn--sm btn--ghost" id="capture-demo-btn" type="button">Демо</button>
+          </div>
+        </header>
+
+        <div class="capture-diag" id="capture-diag">
+          <div class="diag-item"><span>нажатий</span><strong id="diag-queued">0</strong></div>
+          <div class="diag-item"><span>поймано</span><strong id="diag-captured">0</strong></div>
+          <div class="diag-item"><span>пропущено</span><strong id="diag-missed">0</strong></div>
+          <div class="diag-item"><span>задержка</span><strong id="diag-latency">—</strong></div>
+          <div class="diag-item diag-item--device"><span>устройство</span><strong id="diag-device">—</strong></div>
+          <label class="diag-sens">
+            <span>чувствительность</span>
+            <input id="capture-sensitivity" type="range" min="0.5" max="3" step="0.1" value="1" />
+          </label>
+          <button class="btn btn--sm btn--ghost" id="capture-calibrate" type="button">Калибровать задержку</button>
+        </div>
+        <div class="capture-warning" id="capture-warning" hidden></div>
+
+        <div class="onboarding" id="onboarding">
+          <div class="onboarding__text">
+            <strong>Три шага до чтения по звуку</strong>
+            <span>Включите микрофон, создайте пресет и наберите по 8 нажатий на каждую клавишу. Или сначала посмотрите демо на синтетической клавиатуре.</span>
+          </div>
+          <div class="onboarding__actions">
+            <button class="btn btn--primary btn--sm" id="onboarding-create" type="button">Создать пресет</button>
+            <button class="btn btn--ghost btn--sm" id="onboarding-demo" type="button">Демо без микрофона</button>
+            <button class="icon-btn" id="onboarding-close" type="button" aria-label="Скрыть подсказку">×</button>
+          </div>
+        </div>
+
+        <div class="capture-grid">
+          <article class="card scope-card">
+            <div class="card-head">
+              <h2>Осциллограмма</h2>
+              <span class="mono-dim" id="scope-info">48 кГц · 80 мс</span>
+            </div>
+            <div class="screen scope-screen">
+              <canvas id="scope-canvas"></canvas>
+              <div class="screen-overlay" id="scope-overlay">
+                <p>Микрофон выключен</p>
+                <button class="btn btn--primary" id="scope-mic-btn" type="button">Включить микрофон</button>
+                <p class="hint">Звук обрабатывается только в браузере и никуда не отправляется.</p>
+              </div>
+              <div class="scope-caption">80 мс · усиление автоматическое</div>
+            </div>
+            <div class="scope-foot">
+              <div class="meter-block">
+                <span class="meter-label">Уровень</span>
+                <div class="level-bars level-bars--wide" id="capture-level-bars" aria-hidden="true"></div>
+              </div>
+              <div class="readout"><span>Шум</span><strong id="capture-noise">—</strong></div>
+              <div class="readout"><span>Пик</span><strong id="capture-peak">—</strong></div>
+              <div class="readout"><span>Задержка</span><strong id="capture-latency">—</strong></div>
+            </div>
+          </article>
+
+          <article class="card stamp-card">
+            <div class="card-head">
+              <h2>Последнее нажатие</h2>
+              <span class="pill pill--ghost" id="stamp-latency">—</span>
+            </div>
+            <div class="stamp-stage">
+              <div class="stamp" id="stamp">
+                <span class="stamp__char" id="stamp-char">?</span>
+                <span class="stamp__label" id="stamp-label">ожидание</span>
+              </div>
+              <div class="stamp-meta">
+                <div><span>уверенность</span><strong class="stamp__conf" id="stamp-conf">—</strong></div>
+                <div><span>альтернативы</span><strong id="stamp-alt">—</strong></div>
+              </div>
+            </div>
+            <div class="stamp-stats" id="stamp-stats"></div>
+            <p class="stamp-hint" id="stamp-hint">Включите микрофон, чтобы видеть распознавание в реальном времени.</p>
+          </article>
+
+          <article class="card spectro-card">
+            <div class="card-head">
+              <h2>Спектрограмма</h2>
+              <span class="legend"><i></i>тихо<i></i>громко</span>
+            </div>
+            <div class="screen spectro-screen">
+              <canvas id="spectro-canvas"></canvas>
+            </div>
+          </article>
+
+          <article class="card feed-card">
+            <div class="card-head">
+              <h2>Поток нажатий</h2>
+              <button class="btn btn--ghost btn--sm" id="feed-clear" type="button">Очистить</button>
+            </div>
+            <ol class="feed" id="capture-feed">
+              <li class="feed-empty">Пока пусто. Нажмите клавишу — событие появится здесь.</li>
+            </ol>
+          </article>
+        </div>
+
+        <p class="panel-foot-note">Совет: положите микрофон рядом с клавиатурой, отключите вентилятор и печатайте в привычном темпе — обучение и распознавание должны идти в одинаковых условиях.</p>
+      </section>
+
+      <!-- ============================ ОБУЧЕНИЕ ============================ -->
+      <section class="panel" data-panel="training" hidden>
+        <header class="panel-head">
+          <div>
+            <h1>Обучение</h1>
+            <p class="lede">Приложение запоминает, как звучит каждая клавиша. Достаточно 8–10 нажатий на клавишу; раскладка на распознавание не влияет — разметка идёт по физической клавише.</p>
+          </div>
+          <div class="panel-actions">
+            <label class="select-wrap">
+              <span>Пресет</span>
+              <select id="train-preset-select" class="input input--compact"></select>
+            </label>
+            <button class="btn btn--sm btn--ghost" id="train-quick" type="button">Быстрая калибровка</button>
+            <button class="btn btn--sm btn--primary" id="train-new-preset" type="button">Новый пресет</button>
+          </div>
+        </header>
+
+        <div class="mic-banner" id="train-mic-banner" hidden>
+          <span>Микрофон выключен — нажатия не записываются.</span>
+          <button class="btn btn--sm btn--primary" id="train-enable-mic" type="button">Включить микрофон</button>
+        </div>
+        <div class="capture-hint-line" id="train-capture-hint" hidden></div>
+
+        <div class="train-grid">
+          <div class="train-left">
+            <article class="card kbd-card">
+              <div class="card-head">
+                <h2>Карта клавиш</h2>
+                <div class="chip-row" id="train-summary"></div>
+              </div>
+              <div class="kbd" id="train-keyboard" aria-label="Клавиатура: количество образцов по клавишам"></div>
+              <div class="coverage">
+                <div class="coverage-head">
+                  <span>Покрытие</span>
+                  <strong id="train-coverage-label">0%</strong>
+                </div>
+                <div class="progress"><i id="train-coverage-bar"></i></div>
+                <p class="muted small" id="train-coverage-hint">Создайте пресет, чтобы начать обучение.</p>
+              </div>
+            </article>
+
+            <article class="card quality-card">
+              <div class="card-head">
+                <h2>Качество пресета</h2>
+                <button class="btn btn--sm" id="train-evaluate" type="button">Оценить точность</button>
+              </div>
+              <div id="train-quality"></div>
+            </article>
+          </div>
+
+          <aside class="train-right">
+            <article class="card train-control">
+              <div class="seg" id="train-mode" role="tablist" aria-label="Режим обучения">
+                <button data-mode="keys" class="is-active" type="button" role="tab">По клавишам</button>
+                <button data-mode="phrase" type="button" role="tab">По фразе</button>
+              </div>
+
+              <div id="train-keys-mode">
+                <div class="target-row">
+                  <div class="keycap keycap--hero">
+                    <b id="train-target-char">A</b>
+                    <span id="train-target-name">A</span>
+                  </div>
+                  <div class="target-info">
+                    <div class="target-count"><strong id="train-target-count">0 / 8</strong><span>сэмплов</span></div>
+                    <div class="progress"><i id="train-target-bar"></i></div>
+                    <p class="muted small" id="train-target-hint">Сначала создайте или выберите пресет.</p>
+                  </div>
+                </div>
+                <div class="btn-row">
+                  <button class="btn btn--sm btn--ghost" id="train-prev-key" type="button">← Назад</button>
+                  <button class="btn btn--sm btn--ghost" id="train-next-key" type="button">Следующая →</button>
+                  <button class="btn btn--sm btn--ghost" id="train-undo" type="button">Отменить</button>
+                  <button class="btn btn--sm btn--ghost btn--danger-ghost" id="train-clear-key" type="button">Очистить</button>
+                </div>
+                <div class="train-feedback" id="train-keys-feedback"></div>
+                <label class="range-row">
+                  <span>Цель: <b id="train-samples-target-value">8</b> на клавишу</span>
+                  <input id="train-samples-target" type="range" min="2" max="15" step="1" value="8" />
+                </label>
+              </div>
+
+              <div id="train-phrase-mode" hidden>
+                <div class="chip-row" id="train-phrase-chips"></div>
+                <label class="field field--inline" id="train-phrase-custom-wrap" hidden>
+                  <span class="field__label">Своя фраза</span>
+                  <textarea id="train-phrase-custom" class="input input--area" rows="3" placeholder="Печатайте любую фразу — образцы подписываются по фактически нажатой клавише."></textarea>
+                </label>
+                <div class="phrase-box" id="train-phrase-text"></div>
+                <div class="phrase-status muted small" id="train-phrase-status"></div>
+                <div class="btn-row">
+                  <button class="btn btn--sm btn--ghost" id="train-phrase-reset" type="button">Сбросить фразу</button>
+                </div>
+                <p class="muted small">Просто печатайте фразу. Каждое нажатие добавляет образец своей клавише — даже если символ набран неверно.</p>
+              </div>
+            </article>
+
+            <article class="card train-tips">
+              <h2>Как быстрее</h2>
+              <ul>
+                <li>Печатайте в обычном темпе, не «по одному нажатию в секунду».</li>
+                <li>Микрофон — ближе к клавиатуре, но не вплотную к корпусу.</li>
+                <li>Обучайте в той же комнате и позе, где будете расшифровывать.</li>
+                <li>Сначала «быстрая калибровка» по фразе, потом добор слабых клавиш.</li>
+              </ul>
+            </article>
+          </aside>
+        </div>
+      </section>
+
+      <!-- =========================== РАСШИФРОВКА =========================== -->
+      <section class="panel" data-panel="decode" hidden>
+        <header class="panel-head">
+          <div>
+            <h1>Расшифровка</h1>
+            <p class="lede">Печатайте — приложение слушает и восстанавливает текст. Сомнительные символы можно исправить прямо в списке нажатий.</p>
+          </div>
+          <div class="panel-actions">
+            <div class="seg seg--sm" id="decode-mode" role="tablist" aria-label="Режим распознавания">
+              <button data-mode="preset" class="is-active" type="button">По пресету</button>
+              <button data-mode="universal" type="button">Универсальный</button>
+            </div>
+            <label class="select-wrap">
+              <span>Пресет</span>
+              <select id="decode-preset-select" class="input input--compact"></select>
+            </label>
+            <div class="seg seg--sm" id="decode-layout" aria-label="Раскладка вывода">
+              <button data-layout="ru" class="is-active" type="button">РУ</button>
+              <button data-layout="en" type="button">EN</button>
+            </div>
+          </div>
+        </header>
+
+        <div class="decode-grid">
+          <article class="card tape-card">
+            <div class="card-head">
+              <h2>Текст</h2>
+              <div class="card-head__actions">
+                <label class="switch"><input type="checkbox" id="decode-autolearn" /><span>автообучение</span></label>
+                <button class="btn btn--sm btn--ghost" id="decode-pause" type="button">Пауза</button>
+                <button class="btn btn--sm btn--ghost" id="decode-copy" type="button">Копировать</button>
+                <button class="btn btn--sm btn--ghost" id="decode-clear" type="button">Очистить</button>
+              </div>
+            </div>
+            <div class="screen tape-screen">
+              <div class="tape" id="decode-tape"><span class="tape-empty">Здесь появится текст. Нажимайте клавиши.</span></div>
+            </div>
+            <div class="decode-stats" id="decode-stats"></div>
+          </article>
+
+          <article class="card feed-card feed-card--decode">
+            <div class="card-head">
+              <h2>Нажатия</h2>
+              <span class="mono-dim" id="decode-status">ожидание</span>
+            </div>
+            <ol class="decode-feed" id="decode-feed">
+              <li class="feed-empty">Нажатия появятся здесь. Клик по альтернативе исправляет ошибку.</li>
+            </ol>
+          </article>
+        </div>
+
+        <div class="card decode-tips" id="decode-tips"></div>
+      </section>
+
+      <!-- ============================= ПРЕСЕТЫ ============================= -->
+      <section class="panel" data-panel="presets" hidden>
+        <header class="panel-head">
+          <div>
+            <h1>Пресеты</h1>
+            <p class="lede">Пресет — это акустический отпечаток конкретной клавиатуры. Пресеты можно передавать: экспортируйте файл и отправьте тому, у кого такая же модель и похожий микрофон.</p>
+          </div>
+          <div class="panel-actions">
+            <button class="btn btn--sm btn--primary" id="presets-new" type="button">Новый пресет</button>
+            <button class="btn btn--sm btn--ghost" id="presets-import" type="button">Импорт</button>
+            <button class="btn btn--sm btn--ghost" id="presets-export-all" type="button">Экспорт всех</button>
+          </div>
+        </header>
+
+        <div class="presets-active" id="presets-active"></div>
+        <div class="presets-grid" id="presets-grid"></div>
+
+        <div class="presets-bottom">
+          <article class="card import-zone" id="import-zone" role="button" tabindex="0">
+            <div class="import-zone__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 4v10M8 10l4 4 4-4"/><path d="M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"/></svg>
+            </div>
+            <strong>Перетащите JSON-пресет сюда</strong>
+            <span class="muted small">Или нажмите, чтобы выбрать файл. Поддерживаются одиночные пресеты и наборы.</span>
+          </article>
+          <article class="card storage-card">
+            <h2>Хранилище</h2>
+            <p id="presets-storage">—</p>
+            <p class="muted small">Данные лежат в IndexedDB этого браузера. Очистка данных сайта удалит пресеты — сделайте экспорт, если они важны.</p>
+          </article>
+        </div>
+      </section>
+
+      <!-- =============================== ДЕМО ============================== -->
+      <section class="panel" data-panel="demo" hidden>
+        <header class="panel-head">
+          <div>
+            <h1>Демо</h1>
+            <p class="lede">Полная проверка тракта на синтетической клавиатуре: тот же кольцевой буфер, поиск атаки, дескриптор и классификатор. Микрофон не нужен.</p>
+          </div>
+          <div class="panel-actions">
+            <button class="btn btn--primary" id="demo-run" type="button">Запустить тест</button>
+            <button class="btn btn--ghost" id="demo-clear" type="button">Сбросить</button>
+          </div>
+        </header>
+
+        <div class="demo-grid">
+          <article class="card demo-controls">
+            <div class="card-head">
+              <h2>Сценарий</h2>
+              <span class="demo-status" id="demo-status">Готово к запуску</span>
+            </div>
+            <div class="demo-form">
+              <label class="select-wrap">
+                <span>Сэмплов на клавишу</span>
+                <select id="demo-samples" class="input input--compact"></select>
+              </label>
+              <label class="select-wrap">
+                <span>Фраза</span>
+                <select id="demo-phrase" class="input input--compact"></select>
+              </label>
+            </div>
+            <ol class="demo-list">
+              <li>Генерируется 50 клавиш с разными резонансами и затуханием.</li>
+              <li>Собирается пресет и считается LOO-точность.</li>
+              <li>Фраза «печатается» со случайными паузами и задержкой входа.</li>
+              <li>Поток проходит через настоящий анализатор нажатий.</li>
+            </ol>
+          </article>
+
+          <article class="card demo-metrics-card">
+            <div class="card-head"><h2>Метрики</h2></div>
+            <div class="demo-metrics" id="demo-metrics"><p class="muted">Запустите тест — здесь появятся цифры.</p></div>
+          </article>
+
+          <article class="card demo-preview">
+            <div class="card-head"><h2>Синтетический сигнал</h2><span class="mono-dim">атаки отмечены</span></div>
+            <div class="screen demo-scope-wrap"><canvas id="demo-scope"></canvas></div>
+            <div class="screen demo-spectro-wrap"><canvas id="demo-spectro"></canvas></div>
+          </article>
+
+          <article class="card demo-transcript-card">
+            <div class="card-head">
+              <h2>Что получилось</h2>
+              <span class="legend legend--text"><i class="is-ok"></i>верно<i class="is-bad"></i>ошибка</span>
+            </div>
+            <div class="demo-transcript" id="demo-transcript"></div>
+          </article>
+
+          <article class="card demo-table-card">
+            <div class="card-head"><h2>Нажатия</h2></div>
+            <div class="demo-table" id="demo-table"></div>
+          </article>
+
+          <article class="card demo-confusion-card">
+            <div class="card-head"><h2>Путаницы</h2></div>
+            <div class="demo-confusion" id="demo-confusion"></div>
+          </article>
+        </div>
+      </section>
+
+      <!-- ============================= СПРАВКА ============================= -->
+      <section class="panel" data-panel="help" hidden>
+        <header class="panel-head">
+          <div>
+            <h1>Справка</h1>
+            <p class="lede">Что происходит внутри, как повысить точность и чего ждать от акустического распознавания.</p>
+          </div>
+        </header>
+
+        <div class="help-grid">
+          <article class="card help-card">
+            <h2>Как это работает</h2>
+            <ol class="help-steps">
+              <li><strong>Событие.</strong> На keydown запоминается момент времени. Звук доезжает до микрофона позже — приложение учит эту задержку.</li>
+              <li><strong>Атака.</strong> В окне поиска находится первый заметный подъём громкости — щелчок нужной клавиши.</li>
+              <li><strong>Дескриптор.</strong> Из 150 мс вокруг атаки считаются мел-спектрограмма, MFCC, огибающая и спектральный центроид — 238 чисел.</li>
+              <li><strong>Сравнение.</strong> Дескриптор сравнивается с образцами пресета (k ближайших соседей), результат — клавиша и уверенность.</li>
+            </ol>
+            <p class="muted">Обработка полностью локальная: звук не записывается на диск и не отправляется в сеть.</p>
+          </article>
+
+          <article class="card help-card">
+            <h2>Как повысить точность</h2>
+            <ul class="help-list">
+              <li>Микрофон в 10–30 см от клавиатуры, без направленности на вентилятор.</li>
+              <li>8–10 образцов на клавишу; для проблемных клавиш — больше.</li>
+              <li>Обучайте и расшифровывайте в одинаковых условиях: та же комната, тот же микрофон, тот же темп.</li>
+              <li>Механическая клавиатура с выраженным щелчком распознаётся лучше мембранной.</li>
+              <li>Следите за индикатором перегрузки: если пик близок к 0 дБ, уменьшите усиление микрофона в системе.</li>
+            </ul>
+          </article>
+
+          <article class="card help-card">
+            <h2>Если клавиши не распознаются</h2>
+            <ol class="help-list">
+              <li>Откройте «Захват»: при печати должны дёргаться уровень и осциллограмма. Ровная линия — микрофон не слышит клавиатуру.</li>
+              <li>Проверьте устройство записи в Windows и выберите нужный микрофон в настройках приложения (шестерёнка в правом верхнем углу).</li>
+              <li>Поднимите «чувствительность» на вкладке «Захват» — тихие мембранные клавиатуры требуют большего значения.</li>
+              <li>Нажмите «Калибровать задержку» и медленно нажмите 3 клавиши с паузой около секунды. Это особенно важно для Bluetooth-гарнитур и USB-микрофонов с большой задержкой.</li>
+              <li>Смотрите на счётчики «нажатий / поймано / пропущено». Нажатия есть, а поймано ноль — проблема в пороге или задержке; нажатий ноль — клавиатура не доходит до страницы (нет фокуса).</li>
+              <li>В «Обучении» есть та же строка захвата: не начинайте набор, пока не появится хотя бы несколько пойманных нажатий.</li>
+            </ol>
+          </article>
+
+          <article class="card help-card">
+            <h2>Чего ждать</h2>
+            <ul class="help-list">
+              <li>Регистр не распознаётся: Shift и CapsLock не входят в модель, текст выводится строчными.</li>
+              <li>При быстрой печати звуки накладываются — часть нажатий может потеряться.</li>
+              <li>Смена клавиатуры, микрофона или комнаты требует нового обучения.</li>
+              <li>Универсальный режим работает без пресета, но определяет только тип клавиши: пробел, Enter, Backspace, модификатор, обычная.</li>
+              <li>Точность на синтетике в демо не равна точности на живой записи — это проверка механики, а не обещание результата.</li>
+            </ul>
+          </article>
+
+          <article class="card help-card">
+            <h2>Горячие клавиши и мелочи</h2>
+            <ul class="help-list">
+              <li><kbd>Space</kbd>, <kbd>Enter</kbd>, <kbd>Backspace</kbd> в режиме расшифровки обрабатываются как обычно.</li>
+              <li>Нажатия внутри полей ввода приложением игнорируются.</li>
+              <li>Пресеты экспортируются в JSON — их можно передать коллеге с такой же клавиатурой.</li>
+              <li>Кнопка «Оценить точность» считает LOO: каждый образец проверяется по остальным.</li>
+            </ul>
+          </article>
+
+          <article class="card help-card help-card--ethics">
+            <h2>Этика и закон</h2>
+            <p>Инструмент создан для исследований и обучения: показать, сколько информации о наборе текста утекает через звук клавиатуры.</p>
+            <p><strong>Используйте его только на собственной клавиатуре или с явного согласия человека, который печатает.</strong> Скрытая запись чужого набора текста может нарушать закон о неприкосновенности частной жизни и правила использования помещений.</p>
+            <p class="muted small">Если вы защищаетесь от таких атак: не печатайте конфиденциальное при посторонних, используйте шумовую маскировку и следите, какие приложения имеют доступ к микрофону.</p>
+          </article>
+
+          <article class="card help-card">
+            <h2>Технические детали</h2>
+            <dl class="spec-list">
+              <div><dt>Частота дискретизации</dt><dd>48 000 Гц</dd></div>
+              <div><dt>Окно анализа</dt><dd>150 мс (4 мс до атаки)</dd></div>
+              <div><dt>Признаки</dt><dd>MFCC c1–c14 × 14 шагов, огибающая, центроид, средний спектр</dd></div>
+              <div><dt>Классификатор</dt><dd>kNN в z-нормированном пространстве</dd></div>
+              <div><dt>Задержка обработки</dt><dd>1–3 мс на нажатие</dd></div>
+              <div><dt>Хранение</dt><dd>IndexedDB, всё локально</dd></div>
+              <div><dt>Стек</dt><dd>ванильный JS, Web Audio API, без зависимостей</dd></div>
+            </dl>
+          </article>
+        </div>
+
+        <p class="panel-foot-note">ОТЗВУК 1.0 · локальный эксперимент · не является средством скрытого наблюдения.</p>
+      </section>
+
+    </main>
+  </div>
+
+  <div class="toasts" id="toasts" aria-live="polite" aria-atomic="false"></div>
+
+  <dialog class="modal" id="modal">
+    <div class="modal-form">
+      <h2 class="modal-title"></h2>
+      <div class="modal-body"></div>
+      <div class="modal-actions"></div>
+    </div>
+  </dialog>
+
+  <noscript>
+    <div class="noscript">Для работы «ОТЗВУКА» нужен JavaScript.</div>
+  </noscript>
+
+  <script type="module" src="js/ui/app.js"></script>
+</body>
+</html>
